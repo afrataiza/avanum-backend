@@ -3,6 +3,11 @@ export interface GoogleBooksSearchResponse {
   items?: GoogleBooksVolume[];
 }
 
+export interface GoogleBooksSearchOptions {
+  startIndex?: number;
+  maxResults?: number;
+}
+
 export interface GoogleBooksVolume {
   id: string;
   volumeInfo: GoogleBooksVolumeInfo;
@@ -47,6 +52,6 @@ export interface BookSearchResult {
 }
 
 export interface BookCatalogClient {
-  search(query: string): Promise<GoogleBooksSearchResponse>;
+  search(query: string, options?: GoogleBooksSearchOptions): Promise<GoogleBooksSearchResponse>;
   getById(id: string): Promise<GoogleBooksVolume | null>;
 }

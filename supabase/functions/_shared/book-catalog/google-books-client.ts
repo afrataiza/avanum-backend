@@ -1,4 +1,5 @@
 import type {
+  GoogleBooksSearchOptions,
   GoogleBooksSearchResponse,
   GoogleBooksVolume,
 } from "./types.ts";
@@ -6,6 +7,8 @@ import { BookCatalogProviderError } from "./errors.ts";
 
 const GOOGLE_BOOKS_BASE_URL =
   "https://www.googleapis.com/books/v1";
+const DEFAULT_MAX_RESULTS = 20;
+const MAX_RESULTS = 40;
 
 export class GoogleBooksClient {
   private getApiKey(): string {
@@ -42,12 +45,21 @@ export class GoogleBooksClient {
     );
   }
 
-  async search(query: string): Promise<GoogleBooksSearchResponse> {
+  async search(
+    query: string,
+    options: GoogleBooksSearchOptions = {},
+  ): Promise<GoogleBooksSearchResponse> {
+    const startIndex = Math.max(0, Math.floor(options.startIndex ?? 0));
+    const maxResults = Math.min(
+      MAX_RESULTS,
+      Math.max(1, Math.floor(options.maxResults ?? DEFAULT_MAX_RESULTS)),
+    );
     const url = new URL(`${GOOGLE_BOOKS_BASE_URL}/volumes`);
 
     url.searchParams.set("q", query);
     url.searchParams.set("key", this.getApiKey());
-    url.searchParams.set("maxResults", "20");
+    url.searchParams.set("startIndex", String(startIndex));
+    url.searchParams.set("maxResults", String(maxResults));
 
     const response = await fetch(url);
 

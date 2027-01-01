@@ -5,11 +5,14 @@ import type {
   BookCatalogClient,
   BookCatalogItem,
   BookSearchResult,
+  GoogleBooksSearchOptions,
   GoogleBooksVolume,
 } from "./types.ts";
 
 const DEFAULT_SEARCH_TTL_SECONDS = 60 * 60;
 const DEFAULT_DETAILS_TTL_SECONDS = 7 * 24 * 60 * 60;
+const DEFAULT_SEARCH_PAGE_SIZE = 20;
+const MAX_SEARCH_PAGE_SIZE = 40;
 
 function ttlFromEnv(name: string, fallback: number): number {
   const value = Number(Deno.env.get(name));
@@ -17,7 +20,18 @@ function ttlFromEnv(name: string, fallback: number): number {
 }
 
 export function normalizeSearchQuery(query: string): string {
-  return query.trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR");
+  return query.trim().replace(/\\s+/g, " ").toLocaleLowerCase("pt-BR");
+}
+
+function normalizeSearchOptions(options: GoogleBooksSearchOptions = {}) {
+  const startIndex = Number.isFinite(options.startIndex)
+    ? Math.max(0, Math.floor(options.startIndex!))
+    : 0;
+  const maxResults = Number.isFinite(options.maxResults)
+    ? Math.min(MAX_SEARCH_PAGE_SIZE, Math.max(1, Math.floor(options.maxResults!)))
+    : DEFAULT_SEARCH_PAGE_SIZE;
+
+  return { startIndex, maxResults };
 }
 
 function isPersistableBook(volume: GoogleBooksVolume, item: BookCatalogItem) {
@@ -45,8 +59,13 @@ export class BookCatalogService {
     private readonly repository?: BookCatalogRepository,
   ) {}
 
-  async search(query: string): Promise<BookSearchResult> {
+  async search(
+    query: string,
+    options: GoogleBooksSearchOptions = {},
+  ): Promise<BookSearchResult> {
     const queryKey = normalizeSearchQuery(query);
+    const page = normalizeSearchOptions(options);
+    const cacheKey = `${queryKey}:start=${page.startIndex}:size=${page.maxResults}`;
     const searchTtl = ttlFromEnv(
       "CATALOG_SEARCH_CACHE_TTL_SECONDS",
       DEFAULT_SEARCH_TTL_SECONDS,
@@ -54,7 +73,7 @@ export class BookCatalogService {
 
     let cached = null;
     try {
-      cached = await this.repository?.getSearchCache(queryKey) ?? null;
+      cached = await this.repository?.getSearchCache(cacheKey) ?? null;
     } catch {
       console.warn(JSON.stringify({ event: "catalog_search_cache_read_error" }));
     }
@@ -69,7 +88,7 @@ export class BookCatalogService {
     let response;
 
     try {
-      response = await this.client.search(query);
+      response = await this.client.search(query, page);
     } catch (error) {
       console.error(JSON.stringify({
         event: "catalog_provider_error",
@@ -94,10 +113,12 @@ export class BookCatalogService {
       operation: "search",
       durationMs: Date.now() - startedAt,
       resultCount: result.items.length,
+      startIndex: page.startIndex,
+      maxResults: page.maxResults,
     }));
 
     try {
-      await this.repository?.upsertSearchCache(queryKey, result, searchTtl);
+      await this.repository?.upsertSearchCache(cacheKey, result, searchTtl);
     } catch {
       console.error(JSON.stringify({ event: "catalog_search_cache_write_error" }));
     }

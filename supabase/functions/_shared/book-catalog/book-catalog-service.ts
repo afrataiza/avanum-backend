@@ -20,7 +20,7 @@ function ttlFromEnv(name: string, fallback: number): number {
 }
 
 export function normalizeSearchQuery(query: string): string {
-  return query.trim().replace(/\\s+/g, " ").toLocaleLowerCase("pt-BR");
+  return query.trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR");
 }
 
 function normalizeSearchOptions(options: GoogleBooksSearchOptions = {}) {

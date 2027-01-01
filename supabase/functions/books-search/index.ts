@@ -8,7 +8,7 @@ function parseIntegerParam(
   maximum?: number,
 ): number | null {
   if (value === null || value.trim() === "") return fallback;
-  if (!/^\\d+$/.test(value.trim())) return null;
+  if (!/^\d+$/.test(value.trim())) return null;
 
   const parsed = Number(value);
   if (!Number.isSafeInteger(parsed) || parsed < minimum) return null;
